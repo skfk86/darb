@@ -286,14 +286,7 @@ SCREENS.progress = () => {
   const exams = st().exams.slice().reverse();
   const mist = S.mistakes().filter(canAccess);
   const weak = S.weakTopics(3);
-  const detail = `
-    <div class="section-title">نقاط الضعف</div>
-    ${weak.length ? weak.map(({ t, st: s }) => `<button class="row" data-act="practice" data-mode="topic" data-topic="${t.id}">
-      <div class="ic" style="background:${t.color}1A;color:${t.color}">${icon(t.icon)}</div>
-      <div class="body"><b>${t.name}</b><span>دقة ${s.acc == null ? '—' : pct(s.acc) + '%'} · إتقان ${pct(s.mastery)}%</span></div>
-      <span class="pro">تدرّب</span></button>`).join('') : `<div class="card tiny">أجب على 3 أسئلة على الأقل في كل موضوع لنحدد نقاط ضعفك.</div>`}
-    <div class="section-title">الإتقان حسب الموضوع</div>
-    <div class="card">${TOPICS.map((t) => { const s = S.topicStats(t.id); return `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700"><span>${t.name}</span><span>${pct(s.mastery)}%</span></div><div class="bar"><i style="width:${pct(s.mastery)}%;background:${t.color}"></i></div></div>`; }).join('')}</div>`;
+  const detail = premium() ? analysis() : teaser();
   return `${header('تقدّمي', { backBtn: false })}
   <div class="hero"><div class="ring">${ring(r)}<b><span>${r}%<small>جاهزية</small></span></b></div>
     <div style="position:relative;z-index:1"><h2>${readinessLabel(r)}</h2><p>تُحسب من إتقانك لكل موضوع بحسب وزنه في الاختبار، ومن نتائج آخر 3 اختبارات تجريبية.</p></div></div>
@@ -302,13 +295,83 @@ SCREENS.progress = () => {
     <div class="stat"><b>${st().exams.filter((e) => e.passed).length}</b><span>نجاح</span></div>
     <div class="stat"><b>${mist.length}</b><span>أخطاء للمراجعة</span></div>
   </div>
-  ${premium() ? detail : `<div class="locked-card" style="margin-top:6px">${detail}<div class="veil" data-act="paywall">${icon('lock', 28)}<span>تحليل نقاط الضعف في النسخة الكاملة</span><span class="btn gold" style="width:auto;padding:0 20px;min-height:42px">افتح الآن</span></div></div>`}
+  ${detail}
   ${mist.length ? `<button class="btn ghost" style="margin-top:12px" data-act="practice" data-mode="mistakes">${icon('refresh')} راجع ${mist.length} خطأ</button>` : ''}
   <div class="section-title">سجل الاختبارات</div>
   ${exams.length ? exams.slice(0, 15).map((e) => `<div class="row"><div class="ic" style="background:${e.passed ? 'var(--ok-soft)' : 'var(--err-soft)'};color:${e.passed ? 'var(--ok)' : 'var(--err)'}">${icon(e.passed ? 'check' : 'x')}</div>
     <div class="body"><b>${e.pct}% — ${e.passed ? 'ناجح' : 'راسب'}</b><span>${(EXAM_PRESETS.find((p) => p.id === e.preset) || {}).name || ''} · ${e.score}/${e.total} · ${new Date(e.at).toLocaleDateString('ar-EG')}</span></div></div>`).join('')
     : `<div class="empty">${icon('clock')}<div>لم تُجرِ أي اختبار بعد</div></div>`}`;
 };
+
+// ═════════ تحليل نقاط الضعف (للمشترك) ═════════
+function radar(vals, colors, size = 260) {
+  const n = vals.length, c = size / 2, R = c - 34;
+  const pt = (i, r) => { const a = -Math.PI / 2 - i * 2 * Math.PI / n; return [c + r * Math.cos(a), c + r * Math.sin(a)]; };
+  const poly = (r) => vals.map((_, i) => pt(i, r).join(',')).join(' ');
+  const data = vals.map((v, i) => pt(i, R * Math.max(.04, v.val)).join(',')).join(' ');
+  return `<svg viewBox="0 0 ${size} ${size}" class="radar">
+    ${[.25, .5, .75, 1].map((k) => `<polygon points="${poly(R * k)}" fill="none" stroke="var(--line)" stroke-width="1"/>`).join('')}
+    ${vals.map((_, i) => `<line x1="${c}" y1="${c}" x2="${pt(i, R)[0]}" y2="${pt(i, R)[1]}" stroke="var(--line)"/>`).join('')}
+    <polygon points="${data}" fill="rgba(245,158,11,.28)" stroke="#F59E0B" stroke-width="2.5" stroke-linejoin="round"/>
+    ${vals.map((v, i) => { const [x, y] = pt(i, R * Math.max(.04, v.val)); const [lx, ly] = pt(i, R + 18); return `<circle cx="${x}" cy="${y}" r="4.5" fill="${colors[i]}" stroke="#fff" stroke-width="1.5"/><text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-2)" font-family="Cairo">${v.short}</text>`; }).join('')}
+  </svg>`;
+}
+const SHORT = { signs: 'الإشارات', priority: 'الأولوية', rules: 'القواعد', speed: 'السرعة', safety: 'الأمان', car: 'السيارة', emergency: 'الطوارئ', law: 'الأنظمة' };
+function analysis() {
+  const rows = TOPICS.map((t) => { const s = S.topicStats(t.id); const score = s.seen ? s.mastery * .6 + (s.acc ?? 0) * .4 : 0; return { t, s, score, w: EXAM_MIX[t.id] ?? .05 }; });
+  const tried = rows.filter((r) => r.s.seen >= 3).sort((a, b) => a.score - b.score);
+  const worst = tried[0];
+  const untouched = rows.filter((r) => r.s.seen < 3);
+  // احتمال النجاح: الدقة المرجّحة بوزن كل موضوع مقارنة بنسبة النجاح
+  const preset = EXAM_PRESETS.find((p) => p.id === st().examPreset) || EXAM_PRESETS[1] || EXAM_PRESETS[0];
+  const wsum = rows.reduce((a, r) => a + r.w, 0);
+  const exp = rows.reduce((a, r) => a + r.w * (r.s.acc ?? .45) * (0.6 + 0.4 * Math.min(1, r.s.coverage * 3)), 0) / wsum;
+  const recent = st().exams.slice(-3);
+  const blend = recent.length ? exp * .5 + recent.reduce((x, e) => x + e.pct, 0) / recent.length / 100 * .5 : exp;
+  const enough = recent.length || tried.length >= 3;
+  const pass = Math.round(100 / (1 + Math.exp(-(blend * 100 - preset.passPct) / 6)));
+  const level = (sc) => sc >= .75 ? ['قوي', 'ok'] : sc >= .45 ? ['متوسط', 'mid'] : ['حرِج', 'bad'];
+  // الأسئلة العنيدة
+  const stubborn = Object.entries(st().q).filter(([id, r]) => r.w >= 2 && QMAP[id]).sort((a, b) => b[1].w - a[1].w).slice(0, 4);
+  // نشاط آخر 7 أيام
+  const days = Array.from({ length: 7 }, (_, k) => { const d = new Date(); d.setDate(d.getDate() - (6 - k)); return { n: st().days[S.today(d)] || 0, l: d.toLocaleDateString('ar', { weekday: 'narrow' }) }; });
+  const maxD = Math.max(5, ...days.map((d) => d.n));
+  const ex = st().exams.slice(-8);
+  const spark = ex.length > 1 ? `<svg viewBox="0 0 200 50" class="spark"><polyline fill="none" stroke="#F59E0B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${ex.map((e, k) => `${k * 200 / (ex.length - 1)},${46 - e.pct * .42}`).join(' ')}"/><line x1="0" x2="200" y1="${46 - preset.passPct * .42}" y2="${46 - preset.passPct * .42}" stroke="var(--ok)" stroke-dasharray="4 4"/></svg>` : '<div class="tiny">أجرِ اختبارين على الأقل لرؤية المنحنى</div>';
+  const nextLesson = worst && (LESSONS[worst.t.id] || []).find((l) => !(st().read || {})[l.id]);
+  const diag = !tried.length ? 'أجب عن بعض الأسئلة في كل موضوع، وسأكتب لك تشخيصاً دقيقاً لنقاط ضعفك.'
+    : `أضعف نقطة عندك الآن هي <b>${worst.t.name}</b> بدقة ${worst.s.acc == null ? '—' : pct(worst.s.acc) + '%'}، ووزنها في الاختبار ${Math.round(worst.w * 100)}%. ${untouched.length ? `ولم تبدأ بعد في: ${untouched.slice(0, 3).map((r) => r.t.name).join('، ')}.` : 'غطّيت كل المواضيع، ممتاز!'}`;
+  return `<div class="an">
+  <div class="an-head"><span class="pro-tag">👑 تحليل حصري</span><b>تقرير المدرّب</b></div>
+  ${buddy('think', diag, 60, 'an-buddy')}
+  <div class="an-grid">
+    <div class="an-card an-pass"><div class="an-k">احتمال النجاح اليوم</div>${enough ? `<div class="an-big" style="color:${pass >= 70 ? 'var(--ok)' : pass >= 40 ? 'var(--warn)' : 'var(--err)'}">${pass}%</div><div class="tiny">في «${preset.name}»</div>` : '<div class="an-big" style="color:var(--text-3)">؟</div><div class="tiny">تدرّب على 3 مواضيع أو أجرِ اختباراً</div>'}</div>
+    <div class="an-card"><div class="an-k">منحنى الاختبارات</div>${spark}</div>
+  </div>
+  <div class="an-card"><div class="an-k">خريطة الإتقان</div>${radar(rows.map((r) => ({ val: r.score, short: SHORT[r.t.id] || r.t.name })), rows.map((r) => r.t.color))}</div>
+  <div class="an-k" style="margin:16px 4px 8px">الترتيب من الأضعف</div>
+  ${(tried.length ? tried : rows).map((r) => { const [lv, cls] = r.s.seen >= 3 ? level(r.score) : ['لم يبدأ', 'none']; return `<button class="row an-row" data-act="practice" data-mode="topic" data-topic="${r.t.id}">
+    <div class="ic" style="background:${r.t.color}1A;color:${r.t.color}">${icon(r.t.icon)}</div>
+    <div class="body"><b>${r.t.name} <span class="lv ${cls}">${lv}</span></b><span>دقة ${r.s.acc == null ? '—' : pct(r.s.acc) + '%'} · وزنه ${Math.round(r.w * 100)}% من الاختبار</span>
+    <div class="bar"><i style="width:${pct(r.score)}%;background:${r.t.color}"></i></div></div><span class="chev">${icon('arrow')}</span></button>`; }).join('')}
+  ${untouched.length && tried.length ? untouched.map((r) => `<button class="row an-row" data-act="go" data-to="topic" data-id="${r.t.id}"><div class="ic" style="background:${r.t.color}1A;color:${r.t.color}">${icon(r.t.icon)}</div><div class="body"><b>${r.t.name} <span class="lv none">لم يبدأ</span></b><span>ابدأ بقراءة الدروس</span></div><span class="chev">${icon('arrow')}</span></button>`).join('') : ''}
+  <div class="an-card"><div class="an-k">نشاطك آخر 7 أيام</div><div class="week">${days.map((d) => `<div><i style="height:${Math.max(4, d.n / maxD * 70)}px;${d.n ? '' : 'opacity:.25'}"></i><span>${d.l}</span></div>`).join('')}</div></div>
+  ${stubborn.length ? `<div class="an-card"><div class="an-k">الأسئلة العنيدة <small class="tiny">أخطأت فيها أكثر من مرة</small></div>${stubborn.map(([id, r]) => `<button class="stub" data-act="peek" data-id="${id}"><span class="lv bad">×${r.w}</span><span>${esc(QMAP[id].q)}</span></button>`).join('')}</div>` : ''}
+  <div class="an-card an-plan"><div class="an-k">🎯 خطتك لليوم</div>
+    ${nextLesson ? `<button class="plan-step" data-act="go" data-to="lesson" data-id="${nextLesson.id}"><i>1</i><span>اقرأ درس «${esc(nextLesson.title)}»</span></button>` : ''}
+    <button class="plan-step" data-act="practice" data-mode="weak"><i>${nextLesson ? 2 : 1}</i><span>10 أسئلة من نقاط ضعفك</span></button>
+    <button class="plan-step" data-act="practice" data-mode="mistakes"><i>${nextLesson ? 3 : 2}</i><span>راجع أخطاءك السابقة</span></button>
+  </div>
+  <button class="btn gold" data-act="practice" data-mode="weak">${icon('target')} ابدأ خطة العلاج</button>
+  </div>`;
+}
+function teaser() {
+  return `<div class="an an-lock" data-act="paywall">
+  <div class="an-head"><span class="pro-tag">👑 للمشتركين</span><b>تحليل نقاط الضعف</b></div>
+  <div class="an-blur">${radar(TOPICS.map((t, i) => ({ val: [.8, .35, .6, .9, .5, .7, .3, .65][i], short: SHORT[t.id] })), TOPICS.map((t) => t.color), 220)}</div>
+  <ul class="an-feats"><li>🎯 احتمال نجاحك في الاختبار اليوم</li><li>🕸️ خريطة إتقان لكل المواضيع</li><li>🧠 تشخيص من رفيق وخطة يومية مخصّصة</li><li>🔁 الأسئلة العنيدة ومنحنى تقدّمك</li></ul>
+  <span class="btn gold">${icon('lock', 18)} افتح التحليل الكامل</span></div>`;
+}
 
 SCREENS.settings = () => {
   const s = st();
@@ -346,6 +409,10 @@ function startPractice(mode, topic) {
     if (!pool.length) { toast('لا توجد أخطاء للمراجعة 👏'); return; }
   } else if (mode === 'topic') {
     pool = byTopic(topic).filter(canAccess); title = TOPICMAP[topic].name;
+  } else if (mode === 'weak') {
+    const ids = S.weakTopics(3).map((w) => w.t.id);
+    pool = QUESTIONS.filter((q) => ids.includes(q.topic) && canAccess(q)); title = 'خطة علاج نقاط الضعف';
+    if (!pool.length) pool = QUESTIONS.filter(canAccess);
   } else {
     pool = QUESTIONS.filter(canAccess); title = 'تدريب ذكي';
   }
