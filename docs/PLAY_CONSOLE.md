@@ -151,7 +151,7 @@ Settings ← Pages ← Source: Deploy from a branch ← Branch: `main` / الم�
 ```
 https://skfk86.github.io/darb/privacy-policy.html
 ```
-قبل النشر استبدل `EMAIL_PLACEHOLDER` في `docs/privacy-policy.html` ببريد الدعم.
+بريد الدعم في السياسة: ly266657@gmail.com
 بديل للمستودع الخاص: Google Sites أو أي استضافة ثابتة (Netlify/Cloudflare Pages) لملف HTML واحد.
 
 ## 12) الإنتاج
