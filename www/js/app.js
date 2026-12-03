@@ -8,6 +8,7 @@ import { EXAM_PRESETS, EXAM_MIX, FREE_EXAMS_PER_DAY } from '../data/exams.js';
 import { PRODUCTS } from '../data/products.js';
 import { icon } from './icons.js';
 import { LESSONS } from '../data/lessons.js';
+import { sceneFor } from './scenes.js';
 import { mascot, buddy, say, dailyTip } from './mascot.js';
 
 const $app = document.getElementById('app');
@@ -237,7 +238,12 @@ SCREENS.lesson = ({ id }) => {
     <h1>${esc(l.title)}</h1>
     <div class="lh-dots">${siblings.map((_, q) => `<i class="${q < n ? 'done' : q === n ? 'on' : ''}"></i>`).join('')}</div>
   </div>
-  ${secs.map((sec) => `<section class="lesson">${sec.map(block).join('')}</section>`).join('')}
+  ${(() => { const used = new Set(); return secs.map((sec, si) => {
+    const txt = sec.map((b) => b.h || b.p || (b.li || []).join(' ') || '').join(' ');
+    const img = sec.find((b) => b.img)?.img;
+    let sc = l.topic === 'signs' ? '' : sceneFor(txt, si === 0 ? l.topic : '', img);
+    if (sc && used.has(sc)) sc = ''; else used.add(sc);
+    return `<section class="lesson">${sc ? `<div class="scene-wrap">${sc}</div>` : ''}${sec.map(block).join('')}</section>`; }).join(''); })()}
   ${qq ? `<div class="lesson quick" id="lq">${quickQ(qq)}</div>` : ''}
   <div class="lesson-end">${buddy(next ? 'happy' : 'cheer', next ? 'أحسنت! درس واحد كل مرة يكفي.' : 'أنهيت دروس هذا الموضوع! 💪', 56)}
   <div class="row2">
@@ -349,7 +355,7 @@ function startPractice(mode, topic) {
 const qCard = (q, n, total) => `
   <div class="q-card">
     <div class="q-meta"><span>${TOPICMAP[q.topic].name}</span><span>·</span><span>سؤال ${num(n)} من ${num(total)}</span></div>
-    ${q.sign ? `<div class="sign-wrap">${renderSign(SIGNMAP[q.sign], 120)}</div>` : ''}
+    ${q.sign ? `<div class="sign-wrap">${renderSign(SIGNMAP[q.sign], 120)}</div>` : `<div class="scene-wrap">${sceneFor(q.q, q.topic, q.img)}</div>`}
     <h3>${esc(q.q)}</h3>
   </div>`;
 
