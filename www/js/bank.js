@@ -25,6 +25,24 @@ const shuffleWith = (arr, rnd) => {
 };
 
 function signQuestions() {
+  const actionQs = SIGNS.map((sg) => {
+    const rnd = seeded(sg.id + ':act');
+    const others = SIGNS.filter((o) => o.id !== sg.id && o.action !== sg.action);
+    const same = others.filter((o) => o.cat === sg.cat);
+    const pool = same.length >= 3 ? same : others;
+    const wrong = shuffleWith(pool, rnd).slice(0, 3).map((o) => o.action);
+    return {
+      id: 'sga-' + sg.id, topic: 'signs', sign: sg.id, auto: true,
+      q: 'رأيت هذه الإشارة. ماذا يجب أن تفعل؟',
+      o: [sg.action, ...wrong], c: 0,
+      x: `هذه إشارة «${sg.name}»: ${sg.meaning}`,
+      free: false,
+    };
+  });
+  return [...nameQs(), ...actionQs];
+}
+
+function nameQs() {
   return SIGNS.map((sg) => {
     const rnd = seeded(sg.id);
     const same = SIGNS.filter((o) => o.id !== sg.id && o.cat === sg.cat);

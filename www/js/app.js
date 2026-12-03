@@ -7,6 +7,7 @@ import { call, hasPlugin, isNative } from './native.js';
 import { EXAM_PRESETS, EXAM_MIX, FREE_EXAMS_PER_DAY } from '../data/exams.js';
 import { PRODUCTS } from '../data/products.js';
 import { icon } from './icons.js';
+import { mascot, buddy, say, dailyTip } from './mascot.js';
 
 const $app = document.getElementById('app');
 const $nav = document.getElementById('nav');
@@ -94,15 +95,15 @@ const AFTER = {};
 SCREENS.onboarding = ({ step = 0 }) => {
   const dots = `<div class="dots">${[0, 1, 2].map((i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>`;
   if (step === 0) return `<div class="onb">
-    <div><div class="art"><img src="img/logo.svg" width="120" height="120" alt=""></div>
-    <h1>أهلاً بك في درب</h1><p>طريقك الأقصر لاجتياز اختبار رخصة القيادة: بنك أسئلة شامل، شرح لكل إشارة، واختبارات تحاكي الاختبار الحقيقي.</p></div>
+    <div><div class="art">${mascot('wave', 170)}</div>
+    <h1>أهلاً! أنا رفيق 👋</h1><p>سأرافقك في درب، طريقك الأقصر لاجتياز اختبار رخصة القيادة: بنك أسئلة شامل، شرح لكل إشارة، واختبارات تحاكي الاختبار الحقيقي.</p></div>
     <div>${dots}<button class="btn" data-act="onb" data-step="1">ابدأ</button></div></div>`;
   if (step === 1) return `<div class="onb">
-    <div><h1>ما مستواك الآن؟</h1><p>نضبط لك نوع الاختبار التجريبي الافتراضي. يمكنك تغييره لاحقاً.</p>
+    <div><div class="art" style="margin:0 0 8px">${mascot('think', 110)}</div><h1>ما مستواك الآن؟</h1><p>نضبط لك نوع الاختبار التجريبي الافتراضي. يمكنك تغييره لاحقاً.</p>
     <div style="margin-top:20px">${EXAM_PRESETS.map((p) => `<button class="plan ${st().examPreset === p.id ? 'on' : ''}" data-act="pick-preset" data-id="${p.id}"><span class="radio"></span><div><b>${p.name}</b><div class="tiny">${p.questions} سؤالاً · ${p.minutes} دقيقة · النجاح ${p.passPct}%</div></div></button>`).join('')}</div></div>
     <div>${dots}<button class="btn" data-act="onb" data-step="2">التالي</button></div></div>`;
   return `<div class="onb">
-    <div><div class="art" style="color:var(--brand)">${icon('bell', 72)}</div><h1>تذكير يومي لطيف</h1><p>عشر دقائق يومياً تكفي. اختر وقت التذكير المناسب لك.</p>
+    <div><div class="art">${mascot('happy', 150)}</div><h1>سأذكّرك كل يوم</h1><p>عشر دقائق يومياً تكفي. اختر وقت التذكير المناسب لك.</p>
     <div class="card" style="margin-top:20px;display:flex;align-items:center;justify-content:space-between"><b>وقت التذكير</b><input type="time" id="onb-time" value="${String(st().reminder.hour).padStart(2, '0')}:${String(st().reminder.minute).padStart(2, '0')}"></div></div>
     <div>${dots}<button class="btn" data-act="onb-finish" data-remind="1">فعّل التذكير وابدأ</button>
     <button class="btn ghost" style="margin-top:10px" data-act="onb-finish">لاحقاً</button></div></div>`;
@@ -120,6 +121,7 @@ SCREENS.home = () => {
   if (!premium() && !preset.free) preset = EXAM_PRESETS.find((p) => p.free) || preset;
   return `
   ${header(st().name ? `مرحباً ${esc(st().name)}` : 'درب', { backBtn: false, sub: 'استعد لاختبار الرخصة بثقة', right: `<button class="icon-btn" data-act="go" data-to="settings" aria-label="الإعدادات">${icon('settings')}</button>` })}
+  ${buddy(r >= 85 ? 'cheer' : 'idle', todayN >= goal ? 'أنجزت هدف اليوم! 🎉 ' + dailyTip() : dailyTip(), 64)}
   <div class="hero">
     <div class="ring">${ring(r)}<b><span>${r}%<small>جاهزية</small></span></b></div>
     <div style="position:relative;z-index:1"><h2>${readinessLabel(r)}</h2>
@@ -259,7 +261,7 @@ SCREENS.settings = () => {
     <button class="set-row" style="width:100%;text-align:start" data-act="privacy"><div>${icon('shield')}</div><div class="body"><b>سياسة الخصوصية</b></div></button>
     <button class="set-row" style="width:100%;text-align:start" data-act="reset"><div style="color:var(--err)">${icon('trash')}</div><div class="body"><b style="color:var(--err)">مسح التقدّم</b><span class="tiny">لا يؤثر على مشترياتك</span></div></button>
   </div>
-  <p class="tiny" style="text-align:center;margin-top:10px">درب ${'2.0.0'} · المحتوى تعليمي ولا يغني عن كتيّب المرور الرسمي في بلدك</p>`;
+  <p class="tiny" style="text-align:center;margin-top:10px">درب 2.1.0 · المحتوى تعليمي ولا يغني عن كتيّب المرور الرسمي في بلدك</p>`;
 };
 
 // ═════════ جلسة التدريب ═════════
@@ -292,7 +294,7 @@ SCREENS.practice = () => {
     const ok = s.qs.filter((id) => s.answers[id] === QMAP[id].c).length;
     const p = Math.round(ok / s.qs.length * 100);
     return `${header(s.title)}
-    <div class="card result ${p >= 80 ? 'pass' : 'fail'}"><div class="big">${ok}/${s.qs.length}</div><h2>${p >= 80 ? 'أداء ممتاز!' : p >= 50 ? 'جيد — راجع أخطاءك' : 'لا بأس، التكرار يصنع الإتقان'}</h2>
+    <div class="card result ${p >= 80 ? 'pass' : 'fail'}"><div style="display:grid;place-items:center">${mascot(p >= 80 ? 'cheer' : p >= 50 ? 'happy' : 'sad', 130)}</div><div class="big">${ok}/${s.qs.length}</div><h2>${p >= 80 ? 'أداء ممتاز!' : p >= 50 ? 'جيد — راجع أخطاءك' : 'لا بأس، التكرار يصنع الإتقان'}</h2>
     <p class="muted" style="margin-top:6px">جاهزيتك الآن ${S.readiness()}%</p></div>
     <button class="btn" data-act="practice" data-mode="${s.mode}" data-topic="${s.topic || ''}">${icon('refresh')} جولة أخرى</button>
     <button class="btn ghost" style="margin-top:10px" data-act="tab" data-to="home">العودة للرئيسية</button>`;
@@ -310,6 +312,7 @@ SCREENS.practice = () => {
     if (rev) { if (k === q.c) cls = 'ok'; else if (k === a) cls = 'bad'; }
     return `<button class="opt ${cls}" data-act="answer" data-k="${k}" ${rev ? 'disabled' : ''}><span class="k">${AR[k]}</span><span>${esc(o)}</span></button>`;
   }).join('')}</div>
+  ${rev ? buddy(a === q.c ? (s.run >= 3 ? 'cheer' : 'happy') : 'sad', s.line, 64, a === q.c ? 'ok' : 'bad') : ''}
   ${rev ? `<div class="explain ${a === q.c ? '' : 'bad'}"><b>${a === q.c ? '✓ إجابة صحيحة' : '✗ الإجابة الصحيحة: ' + esc(q.o[q.c])}</b>${esc(q.x)}</div>
   <div class="sticky-foot"><button class="btn" data-act="next">${s.i + 1 < s.qs.length ? 'التالي' : 'النتيجة'}</button></div>` : ''}`;
 };
@@ -403,6 +406,7 @@ SCREENS['exam-result'] = () => {
   const wrong = s.qs.filter((id) => s.answers[id] !== QMAP[id].c);
   return `${header('نتيجة الاختبار', { backBtn: false })}
   <div class="card result ${r.passed ? 'pass' : 'fail'}">
+    <div style="display:grid;place-items:center">${mascot(r.passed ? 'cheer' : 'sad', 140)}</div>
     <div class="big">${r.pct}%</div><h2>${r.passed ? 'مبروك! اجتزت الاختبار 🎉' : 'لم تجتز هذه المرة'}</h2>
     <p class="muted">${r.score} من ${r.total} · نسبة النجاح ${s.preset.passPct}% · الوقت ${mmss(r.secs)}${r.timeout ? ' (انتهى الوقت)' : ''}</p></div>
   <div class="section-title">الأداء حسب الموضوع</div>
@@ -459,11 +463,11 @@ function openPaywall(reason = '') {
     'مراجعة ذكية للأخطاء بالتكرار المتباعد',
     'بدون إعلانات، ويعمل دون إنترنت',
   ];
-  openSheet(`<div style="text-align:center;color:var(--warn)">${icon('crown', 44)}</div>
+  openSheet(`<div style="display:grid;place-items:center">${mascot('wow', 110)}</div>
     <h2 style="text-align:center;font-size:22px;font-weight:900">درب الكامل</h2>
     ${reason ? `<p style="text-align:center" class="muted">${reason}</p>` : ''}
     <div class="card" style="margin-top:12px">${feats.map((f) => `<div class="feat">${icon('check', 18)}<span>${f}</span></div>`).join('')}</div>
-    ${['lifetime', 'monthly'].map((k) => `<button class="plan ${selectedPlan === k ? 'on' : ''}" data-act="plan" data-id="${k}"><span class="radio"></span><div><b>${PRODUCTS[k].label}</b><div class="tiny">${PRODUCTS[k].note}</div></div><span class="price">${price(k)}</span></button>`).join('')}
+    ${['lifetime', 'monthly'].map((k) => `<button class="plan ${selectedPlan === k ? 'on' : ''}" data-act="plan" data-id="${k}"><span class="radio"></span><div><b>${PRODUCTS[k].label}</b>${PRODUCTS[k].badge ? ` <span class="pro">${PRODUCTS[k].badge}</span>` : ''}<div class="tiny">${PRODUCTS[k].note}</div></div><span class="price" dir="ltr">${price(k)}</span></button>`).join('')}
     <button class="btn gold" data-act="buy">متابعة الدفع</button>
     <button class="btn ghost" style="margin-top:10px;min-height:42px;font-size:14px" data-act="restore">استعادة المشتريات</button>
     <p class="tiny" style="text-align:center;margin-top:10px">الدفع عبر Google Play. يُجدَّد الاشتراك الشهري تلقائياً ويمكن إلغاؤه في أي وقت من Google Play.${!isNative() ? '<br><b>وضع المتصفح: الشراء هنا تجريبي فقط.</b>' : ''}</p>`);
@@ -510,9 +514,11 @@ document.addEventListener('click', async (e) => {
       const k = +d.k;
       session.answers[q.id] = k;
       S.record(q.id, k === q.c);
+      session.run = k === q.c ? (session.run || 0) + 1 : 0;
+      session.line = k === q.c ? (session.run >= 3 && session.run % 3 === 0 ? say('streak3') : say('correct')) : say('wrong');
       if (navigator.vibrate) navigator.vibrate(k === q.c ? 15 : [30, 40, 30]);
       render();
-      document.querySelector('.explain')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.querySelector('.buddy')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       break;
     }
     case 'next': session.i++; render(); window.scrollTo(0, 0); break;
@@ -624,4 +630,4 @@ function demoSeed() {
 })();
 
 // متاح للاختبار الآلي فقط
-window.__darb = { go, tab, startPractice, startExam, openPaywall, signSheet, state: () => st() };
+window.__darb = { go, tab, startPractice, startExam, openPaywall, signSheet, state: () => st(), correct: () => QMAP[session.qs[session.i]].c };

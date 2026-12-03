@@ -41,8 +41,8 @@ async function shoot(b, html, w, h, out, transparent = false) {
 
   // لقطات الشاشة: نلتقط التطبيق ثم نضعه داخل إطار مع عنوان تسويقي
   const shots = [
-    ['1', '?demo=1&premium=1', null, 'اعرف نسبة جاهزيتك للاختبار', 'light'],
-    ['2', '?demo=1&premium=1', "__darb.startPractice('topic','signs');document.querySelector('.opt').click()", 'شرح واضح لكل إجابة', 'light'],
+    ['1', '?demo=1&premium=1', null, '401 سؤال ونسبة جاهزيتك للاختبار', 'light'],
+    ['2', '?demo=1&premium=1', "__darb.startPractice('topic','signs');document.querySelectorAll('.opt')[__darb.correct()].click()", 'رفيق يشرح لك كل إجابة', 'light'],
     ['3', '?demo=1&premium=1', "__darb.startExam('standard');document.querySelectorAll('.opt')[2].click()", 'اختبارات تحاكي الاختبار الحقيقي', 'dark'],
     ['4', '?demo=1&premium=1&screen=signs', null, `دليل الإشارات المرورية مع الشرح`, 'light'],
   ];
