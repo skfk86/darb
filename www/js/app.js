@@ -294,8 +294,8 @@ SCREENS.practice = () => {
     const ok = s.qs.filter((id) => s.answers[id] === QMAP[id].c).length;
     const p = Math.round(ok / s.qs.length * 100);
     return `${header(s.title)}
-    <div class="card result ${p >= 80 ? 'pass' : 'fail'}"><div style="display:grid;place-items:center">${mascot(p >= 80 ? 'cheer' : p >= 50 ? 'happy' : 'sad', 130)}</div><div class="big">${ok}/${s.qs.length}</div><h2>${p >= 80 ? 'أداء ممتاز!' : p >= 50 ? 'جيد — راجع أخطاءك' : 'لا بأس، التكرار يصنع الإتقان'}</h2>
-    <p class="muted" style="margin-top:6px">جاهزيتك الآن ${S.readiness()}%</p></div>
+    <div class="card result ${p >= 80 ? 'pass' : p >= 50 ? 'mid' : 'fail'}"><div style="display:grid;place-items:center">${mascot(p >= 80 ? 'cheer' : p >= 50 ? 'happy' : 'sad', 130)}</div><div class="big">${ok}/${s.qs.length}</div><h2>${p >= 80 ? 'أداء ممتاز!' : p >= 50 ? 'جيد — راجع أخطاءك' : 'لا بأس، التكرار يصنع الإتقان'}</h2>
+    <p class="muted" style="margin-top:6px">${S.readiness() ? `جاهزيتك الآن ${S.readiness()}%` : 'تبدأ نسبة جاهزيتك بالظهور كلما أجبت عن أسئلة أكثر'}</p></div>
     <button class="btn" data-act="practice" data-mode="${s.mode}" data-topic="${s.topic || ''}">${icon('refresh')} جولة أخرى</button>
     <button class="btn ghost" style="margin-top:10px" data-act="tab" data-to="home">العودة للرئيسية</button>`;
   }

@@ -164,6 +164,7 @@ svg.i { width: 22px; height: 22px; flex: none; stroke: currentColor; fill: none;
 .result .big { font-size: 54px; font-weight: 900; line-height: 1.1; }
 .result.pass .big { color: var(--ok); }
 .result.fail .big { color: var(--err); }
+.result.mid .big { color: var(--warn); }
 .result h2 { font-size: 20px; font-weight: 900; margin-top: 6px; }
 
 /* nav */
