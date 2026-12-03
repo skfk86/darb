@@ -221,7 +221,7 @@ SCREENS.lesson = ({ id }) => {
   return `${header(esc(l.title), { sub: `${t.name} · ${mins(l.min)}` })}
   <article class="card lesson" style="border-top:4px solid ${t.color}">${l.body.map(block).join('')}</article>
   ${buddy('happy', next ? 'أحسنت! تابع للدرس التالي أو اختبر نفسك الآن.' : 'أنهيت دروس هذا الموضوع! حان وقت الاختبار 💪', 56)}
-  ${next ? `<button class="btn" data-act="go" data-to="lesson" data-id="${next.id}">الدرس التالي: ${esc(next.title)}</button>` : ''}
+  ${next ? `<button class="btn" data-act="go" data-to="lesson" data-id="${next.id}">الدرس التالي</button>` : ''}
   <button class="btn ${next ? 'ghost' : ''}" style="margin-top:10px" data-act="practice" data-mode="topic" data-topic="${l.topic}">${icon('play')} اختبر فهمك</button>`;
 };
 
