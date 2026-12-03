@@ -1,0 +1,22 @@
+{
+  "_note": "التسعير ومنتجات Google Play. يقرؤه scripts/play-publish.mjs. السعر بالدولار، والمناطق في lowPriceRegions تأخذ السعر المخفّض بعد تحويله لعملتها.",
+  "language": "ar",
+  "lowPriceRegions": ["EG", "MA", "DZ", "TN", "JO", "IQ", "SD", "YE", "LY", "LB", "SY", "PS", "MR"],
+  "lifetime": {
+    "sku": "darb_lifetime",
+    "title": "درب الكامل — مدى الحياة",
+    "description": "فتح كل الأسئلة والإشارات والاختبارات وتحليل نقاط الضعف إلى الأبد",
+    "priceUsd": 4.99,
+    "lowPriceUsd": 2.49
+  },
+  "subscription": {
+    "productId": "darb_premium",
+    "basePlanId": "monthly",
+    "title": "درب الكامل — شهري",
+    "description": "كل الأسئلة والإشارات واختبارات غير محدودة",
+    "priceUsd": 1.99,
+    "lowPriceUsd": 0.99,
+    "trialOfferId": "trial-3d",
+    "trialDays": 3
+  }
+}

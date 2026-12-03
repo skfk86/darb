@@ -1,0 +1,89 @@
+name: ① إعداد مفتاح التوقيع (مرة واحدة)
+
+# يولّد مفتاح توقيع جديداً بكلمات مرور عشوائية ويحفظه مباشرة في GitHub Secrets.
+# لا يظهر المفتاح ولا كلمات المرور في السجلات. يُحفظ نسخة احتياطية مشفّرة فقط
+# (بالعبارة السرية BACKUP_PASSPHRASE) لأن المستودع عام.
+# يتطلب: GH_ADMIN_TOKEN و BACKUP_PASSPHRASE — راجع docs/SECRETS.md
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'اكتب: نعم — لتأكيد إنشاء المفتاح'
+        required: true
+      overwrite:
+        description: 'استبدال مفتاح موجود؟ (خطر: يمنع تحديث التطبيق المنشور)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  keystore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checks
+        env:
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          HAS_TOKEN: ${{ secrets.GH_ADMIN_TOKEN != '' }}
+          HAS_PASS: ${{ secrets.BACKUP_PASSPHRASE != '' }}
+        run: |
+          [ "${{ inputs.confirm }}" = "نعم" ] || { echo "::error::اكتب نعم في خانة التأكيد"; exit 1; }
+          [ "$HAS_TOKEN" = "true" ] || { echo "::error::أضف السر GH_ADMIN_TOKEN أولاً"; exit 1; }
+          [ "$HAS_PASS" = "true" ] || { echo "::error::أضف السر BACKUP_PASSPHRASE أولاً"; exit 1; }
+          if [ "$HAS_KEY" = "true" ] && [ "${{ inputs.overwrite }}" != "true" ]; then
+            echo "::error::يوجد مفتاح توقيع بالفعل. لن أستبدله دون تفعيل خيار الاستبدال."; exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Generate keystore and store secrets
+        env:
+          GH_TOKEN: ${{ secrets.GH_ADMIN_TOKEN }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          W="$RUNNER_TEMP/k"; mkdir -p "$W"; cd "$W"
+          PASS=$(openssl rand -base64 30 | tr -dc 'A-Za-z0-9' | head -c 32)
+          echo "::add-mask::$PASS"
+          ALIAS=darb
+          keytool -genkeypair -noprompt -keystore upload.jks -storetype PKCS12 -alias "$ALIAS" \
+            -keyalg RSA -keysize 4096 -validity 10000 -storepass "$PASS" -keypass "$PASS" \
+            -dname "CN=Darb, O=Darb, C=SA"
+          base64 -w0 upload.jks > upload.b64
+          R="${{ github.repository }}"
+          gh secret set ANDROID_KEYSTORE_BASE64 -R "$R" < upload.b64
+          printf '%s' "$PASS"  | gh secret set ANDROID_KEYSTORE_PASSWORD -R "$R"
+          printf '%s' "$PASS"  | gh secret set ANDROID_KEY_PASSWORD -R "$R"
+          printf '%s' "$ALIAS" | gh secret set ANDROID_KEY_ALIAS -R "$R"
+          # نسخة احتياطية مشفّرة: الملف + كلمة المرور
+          printf 'alias=%s\npassword=%s\n' "$ALIAS" "$PASS" > credentials.txt
+          tar czf backup.tgz upload.jks credentials.txt
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in backup.tgz -out "$GITHUB_WORKSPACE/darb-signing-backup.enc" -pass env:BACKUP_PASSPHRASE
+          keytool -list -v -keystore upload.jks -storepass "$PASS" | grep -E 'SHA256:' | head -1 > "$GITHUB_WORKSPACE/fingerprint.txt"
+          rm -rf "$W"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: darb-signing-backup-ENCRYPTED
+          path: |
+            darb-signing-backup.enc
+            fingerprint.txt
+          retention-days: 7
+
+      - name: Summary
+        run: |
+          {
+            echo "## ✅ تم إنشاء مفتاح التوقيع وحفظ الأسرار الأربعة"
+            echo "- حمّل النسخة الاحتياطية المشفّرة من Artifacts واحفظها خارج GitHub (تُحذف بعد 7 أيام)."
+            echo "- لفك التشفير على جهازك:"
+            echo '```'
+            echo 'openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in darb-signing-backup.enc -out backup.tgz && tar xzf backup.tgz'
+            echo '```'
+            echo "- البصمة: $(cat fingerprint.txt)"
+          } >> "$GITHUB_STEP_SUMMARY"
