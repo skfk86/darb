@@ -46,7 +46,7 @@ jobs:
         run: |
           npx cap add android
           npx capacitor-assets generate --android
-          cp -r resources/android/drawable/. android/app/src/main/res/drawable/
+          cp resources/notification/*.xml android/app/src/main/res/drawable/
           npx cap sync android
 
       - name: Configure SDK levels and version

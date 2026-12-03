@@ -116,7 +116,8 @@ SCREENS.home = () => {
   const goal = st().dailyGoal;
   const exams = st().exams;
   const last = exams[exams.length - 1];
-  const preset = EXAM_PRESETS.find((p) => p.id === st().examPreset) || EXAM_PRESETS[0];
+  let preset = EXAM_PRESETS.find((p) => p.id === st().examPreset) || EXAM_PRESETS[0];
+  if (!premium() && !preset.free) preset = EXAM_PRESETS.find((p) => p.free) || preset;
   return `
   ${header(st().name ? `مرحباً ${esc(st().name)}` : 'درب', { backBtn: false, sub: 'استعد لاختبار الرخصة بثقة', right: `<button class="icon-btn" data-act="go" data-to="settings" aria-label="الإعدادات">${icon('settings')}</button>` })}
   <div class="hero">
