@@ -1,0 +1,157 @@
+name: ② نشر على Google Play
+
+# يبني AAB موقّعاً، ثم (حسب اختيارك): يرفعه إلى مسار في Google Play، ويحدّث صفحة المتجر
+# والصور، وينشئ منتجات الشراء والاشتراك بأسعارها، وينشر سياسة الخصوصية على GitHub Pages.
+# الأسرار المطلوبة في docs/SECRETS.md
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: 'مسار النشر'
+        type: choice
+        options: [internal, alpha, beta, production, none]
+        default: internal
+      status:
+        description: 'حالة الإصدار (draft = مسودة تراجعها يدوياً)'
+        type: choice
+        options: [completed, draft]
+        default: completed
+      listing:
+        description: 'تحديث صفحة المتجر والصور'
+        type: boolean
+        default: true
+      products:
+        description: 'إنشاء/تحديث المنتجات والأسعار'
+        type: boolean
+        default: true
+      privacy:
+        description: 'نشر سياسة الخصوصية على GitHub Pages'
+        type: boolean
+        default: true
+      notes:
+        description: 'ملاحظات الإصدار (عربي)'
+        default: 'تحسينات وإصلاحات.'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  PACKAGE_NAME: com.darb.app
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check signing secrets
+        env:
+          OK: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: '[ "$OK" = "true" ] || { echo "::error::أسرار التوقيع ناقصة — شغّل سير العمل ① أولاً أو أضفها يدوياً"; exit 1; }'
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+      - run: npm ci
+      - run: npm test
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+
+      - name: Generate Android project
+        run: |
+          npx cap add android
+          npx capacitor-assets generate --android
+          cp resources/notification/*.xml android/app/src/main/res/drawable/
+          npx cap sync android
+          V=android/variables.gradle
+          sed -i 's/minSdkVersion = .*/minSdkVersion = 23/; s/compileSdkVersion = .*/compileSdkVersion = 35/; s/targetSdkVersion = .*/targetSdkVersion = 35/' $V
+          VERSION_NAME=$(node -p "require('./package.json').version")
+          VERSION_CODE=$((1000 + ${{ github.run_number }}))
+          sed -i "s/versionCode .*/versionCode $VERSION_CODE/; s/versionName .*/versionName \"$VERSION_NAME\"/" android/app/build.gradle
+          echo "VERSION_NAME=$VERSION_NAME" >> $GITHUB_ENV
+          echo "VERSION_CODE=$VERSION_CODE" >> $GITHUB_ENV
+
+      - name: Build signed AAB
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          cd android && ./gradlew bundleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          rm -f "$RUNNER_TEMP/upload.jks"
+          cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/darb-$VERSION_NAME-$VERSION_CODE.aab"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: darb-aab
+          path: darb-*.aab
+          retention-days: 90
+
+  play:
+    needs: build
+    if: inputs.track != 'none' || inputs.listing || inputs.products
+    runs-on: ubuntu-latest
+    env:
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+      SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL || 'ly266657@gmail.com' }}
+    steps:
+      - name: Check Play secret
+        run: '[ -n "$PLAY_SERVICE_ACCOUNT_JSON" ] || { echo "::error::أضف السر PLAY_SERVICE_ACCOUNT_JSON — راجع docs/SECRETS.md"; exit 1; }'
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: darb-aab }
+
+      - name: Upload bundle to ${{ inputs.track }}
+        if: inputs.track != 'none'
+        env:
+          RELEASE_STATUS: ${{ inputs.status }}
+          RELEASE_NOTES: ${{ inputs.notes }}
+        run: node scripts/play-publish.mjs bundle "$(ls darb-*.aab | head -1)" "${{ inputs.track }}"
+
+      - name: Store listing and images
+        if: inputs.listing
+        run: node scripts/play-publish.mjs listing
+
+      - name: Products and prices
+        if: inputs.products
+        run: node scripts/play-publish.mjs products
+
+  privacy:
+    if: inputs.privacy
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}privacy-policy.html
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fill support email
+        env:
+          SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL || 'ly266657@gmail.com' }}
+        run: |
+          [ -n "$SUPPORT_EMAIL" ] || { echo "::error::أضف المتغير SUPPORT_EMAIL"; exit 1; }
+          mkdir -p site && cp docs/privacy-policy.html site/
+          sed -i "s/ly266657@gmail.com/$SUPPORT_EMAIL/g" site/privacy-policy.html
+          cp site/privacy-policy.html site/index.html
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+          token: ${{ secrets.GH_ADMIN_TOKEN || github.token }}
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v4

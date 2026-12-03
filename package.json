@@ -1,15 +1,28 @@
 {
   "name": "darb",
-  "version": "1.0.0",
-  "description": "درب — تعليم قيادة السيارات",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "description": "درب — تعلّم القيادة واستعد لاختبار الرخصة",
   "scripts": {
+    "serve": "npx --yes http-server www -p 8080 -c-1",
+    "test": "node scripts/validate-data.mjs",
+    "assets": "npx capacitor-assets generate --android",
     "sync": "cap sync android"
   },
   "dependencies": {
-    "@capacitor/android": "6.2.0",
-    "@capacitor/core": "6.2.0"
+    "@capacitor/android": "7.6.11",
+    "@capacitor/app": "7.1.2",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/local-notifications": "7.0.7",
+    "@capacitor/preferences": "7.0.4",
+    "@capacitor/splash-screen": "7.0.5",
+    "@capacitor/status-bar": "7.0.6",
+    "@capgo/native-purchases": "7.19.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "6.2.0"
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "7.6.11",
+    "google-auth-library": "11.3.4"
   }
 }

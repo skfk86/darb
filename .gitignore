@@ -1,5 +1,8 @@
 node_modules/
-android/
+/android/
 *.apk
 *.aab
 .DS_Store
+store/.raw-*
+*.jks
+*.keystore
