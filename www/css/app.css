@@ -202,8 +202,10 @@ svg.i { width: 22px; height: 22px; flex: none; stroke: currentColor; fill: none;
 input[type=time] { font: inherit; font-weight: 800; background: var(--surface-2); color: var(--text); border: 0; border-radius: 10px; padding: 6px 10px; direction: ltr; }
 
 /* onboarding */
-.onb { min-height: calc(100vh - 40px); display: flex; flex-direction: column; justify-content: space-between; padding-top: 24px; }
-.onb .art { display: grid; place-items: center; margin: 28px 0 20px; }
+.onb { min-height: calc(100vh - var(--safe-t) - var(--safe-b) - 40px); min-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 40px); display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding-top: 8px; }
+.onb .art { display: grid; place-items: center; margin: 12px 0 12px; }
+.onb .plan { padding-top: 12px; padding-bottom: 12px; }
+@media (max-height: 700px) { .onb .art svg { width: 96px; height: 96px; } .onb h1 { font-size: 22px; } }
 .onb h1 { font-size: 26px; font-weight: 900; text-align: center; line-height: 1.4; }
 .onb p { text-align: center; color: var(--text-2); margin-top: 8px; }
 .dots { display: flex; gap: 6px; justify-content: center; margin: 16px 0; }

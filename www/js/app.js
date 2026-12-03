@@ -72,6 +72,18 @@ const header = (title, { backBtn = true, sub = '', right = '' } = {}) => `
     ${right}
   </div>`;
 
+// تفعيل التذكير دون أن يتجمّد الزر: مهلة 20 ثانية ورسالة واضحة لكل نتيجة
+async function enableReminder(h, m) {
+  const timeout = new Promise((r) => setTimeout(() => r({ ok: false, reason: 'timeout' }), 20000));
+  const res = await Promise.race([Notify.enable(h, m).catch((e) => ({ ok: false, reason: 'error', e })), timeout]);
+  st().reminder.on = !!res.ok; S.save();
+  const t = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  toast(res.ok ? `تم ✓ سأذكّرك يومياً الساعة ${t}` : res.reason === 'denied' ? 'اسمح لدرب بالإشعارات من إعدادات الجهاز ثم فعّل التذكير من الإعدادات'
+    : res.reason === 'web' ? 'التذكير متاح في تطبيق أندرويد' : 'تعذّر تفعيل التذكير، جرّب من الإعدادات');
+  if (current.name === 'settings') render();
+  return res;
+}
+
 function toast(msg) {
   document.querySelector('.toast')?.remove();
   const t = document.createElement('div');
@@ -95,15 +107,15 @@ const AFTER = {};
 SCREENS.onboarding = ({ step = 0 }) => {
   const dots = `<div class="dots">${[0, 1, 2].map((i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>`;
   if (step === 0) return `<div class="onb">
-    <div><div class="art">${mascot('wave', 170)}</div>
+    <div><div class="art">${mascot('wave', 140)}</div>
     <h1>أهلاً! أنا رفيق 👋</h1><p>سأرافقك في درب، طريقك الأقصر لاجتياز اختبار رخصة القيادة: بنك أسئلة شامل، شرح لكل إشارة، واختبارات تحاكي الاختبار الحقيقي.</p></div>
     <div>${dots}<button class="btn" data-act="onb" data-step="1">ابدأ</button></div></div>`;
   if (step === 1) return `<div class="onb">
-    <div><div class="art" style="margin:0 0 8px">${mascot('think', 110)}</div><h1>ما مستواك الآن؟</h1><p>نضبط لك نوع الاختبار التجريبي الافتراضي. يمكنك تغييره لاحقاً.</p>
+    <div><div class="art" style="margin:0 0 8px">${mascot('think', 90)}</div><h1>ما مستواك الآن؟</h1><p>نضبط لك نوع الاختبار التجريبي الافتراضي. يمكنك تغييره لاحقاً.</p>
     <div style="margin-top:20px">${EXAM_PRESETS.map((p) => `<button class="plan ${st().examPreset === p.id ? 'on' : ''}" data-act="pick-preset" data-id="${p.id}"><span class="radio"></span><div><b>${p.name}</b><div class="tiny">${p.questions} سؤالاً · ${p.minutes} دقيقة · النجاح ${p.passPct}%</div></div></button>`).join('')}</div></div>
     <div>${dots}<button class="btn" data-act="onb" data-step="2">التالي</button></div></div>`;
   return `<div class="onb">
-    <div><div class="art">${mascot('happy', 150)}</div><h1>سأذكّرك كل يوم</h1><p>عشر دقائق يومياً تكفي. اختر وقت التذكير المناسب لك.</p>
+    <div><div class="art">${mascot('happy', 120)}</div><h1>سأذكّرك كل يوم</h1><p>عشر دقائق يومياً تكفي. اختر وقت التذكير المناسب لك.</p>
     <div class="card" style="margin-top:20px;display:flex;align-items:center;justify-content:space-between"><b>وقت التذكير</b><input type="time" id="onb-time" value="${String(st().reminder.hour).padStart(2, '0')}:${String(st().reminder.minute).padStart(2, '0')}"></div></div>
     <div>${dots}<button class="btn" data-act="onb-finish" data-remind="1">فعّل التذكير وابدأ</button>
     <button class="btn ghost" style="margin-top:10px" data-act="onb-finish">لاحقاً</button></div></div>`;
@@ -445,11 +457,15 @@ function signSheet(id) {
     ${q ? `<button class="btn" data-act="practice-one" data-id="${q.id}">اختبر نفسك على هذه الإشارة</button>` : ''}`);
 }
 
-function peekSheet(id) {
+function peekSheet(id, pick = null) {
   const q = QMAP[id];
+  const done = pick !== null;
   openSheet(`${q.sign ? `<div style="text-align:center">${renderSign(SIGNMAP[q.sign], 110)}</div>` : ''}<h3 style="font-weight:800;font-size:17px;margin:8px 0 12px">${esc(q.q)}</h3>
-    <div class="opts">${q.o.map((o, k) => `<div class="opt ${k === q.c ? 'ok' : ''}"><span class="k">${AR[k]}</span><span>${esc(o)}</span></div>`).join('')}</div>
-    <div class="explain"><b>الشرح</b>${esc(q.x)}</div>`);
+    ${done ? '' : '<p class="tiny" style="margin:-4px 0 10px">اختر إجابتك أولاً، ثم يظهر الشرح.</p>'}
+    <div class="opts">${q.o.map((o, k) => done
+      ? `<div class="opt ${k === q.c ? 'ok' : k === pick ? 'bad' : ''}"><span class="k">${AR[k]}</span><span>${esc(o)}</span></div>`
+      : `<button class="opt" data-act="peek-answer" data-id="${q.id}" data-k="${k}"><span class="k">${AR[k]}</span><span>${esc(o)}</span></button>`).join('')}</div>
+    ${done ? `${buddy(pick === q.c ? 'happy' : 'sad', pick === q.c ? say('correct') : say('wrong'), 52)}<div class="explain"><b>الشرح</b>${esc(q.x)}</div>` : ''}`);
 }
 
 let selectedPlan = 'lifetime';
@@ -499,13 +515,14 @@ document.addEventListener('click', async (e) => {
     case 'pick-preset': st().examPreset = d.id; S.save(); render(); break;
     case 'onb-finish': {
       st().onboarded = true;
+      let hm = null;
       if (d.remind) {
-        const [h, m] = (document.getElementById('onb-time')?.value || '20:00').split(':').map(Number);
-        st().reminder = { on: true, hour: h, minute: m };
-        const res = await Notify.enable(h, m).catch(() => ({ ok: false }));
-        if (!res.ok) st().reminder.on = false;
+        hm = (document.getElementById('onb-time')?.value || '20:00').split(':').map(Number);
+        st().reminder = { on: false, hour: hm[0], minute: hm[1] };
       }
-      S.save(); tab('home'); break;
+      S.save(); tab('home');
+      if (hm) enableReminder(hm[0], hm[1]);
+      break;
     }
     case 'practice': closeSheet(); startPractice(d.mode, d.topic); break;
     case 'practice-one': closeSheet(); session = { kind: 'practice', mode: 'smart', title: 'سؤال إشارة', qs: [d.id], i: 0, answers: {} }; go('practice'); break;
@@ -540,6 +557,7 @@ document.addEventListener('click', async (e) => {
     case 'sign-cat': signCat = d.id; render(); break;
     case 'sign': signSheet(d.id); break;
     case 'peek': peekSheet(d.id); break;
+    case 'peek-answer': { const k = +d.k; S.record(d.id, k === QMAP[d.id].c); peekSheet(d.id, k); break; }
     case 'paywall': openPaywall(); break;
     case 'plan': selectedPlan = d.id; document.querySelectorAll('.plan').forEach((p) => p.classList.toggle('on', p.dataset.id === d.id)); break;
     case 'buy': {
@@ -555,14 +573,15 @@ document.addEventListener('click', async (e) => {
     case 'set-preset': st().examPreset = d.id; S.save(); render(); break;
     case 'reminder': {
       const r = st().reminder;
-      if (r.on) { r.on = false; await Notify.disable(); }
+      if (r.on) { r.on = false; S.save(); render(); Notify.disable(); }
       else {
         const [h, m] = document.getElementById('rem-time').value.split(':').map(Number);
-        const res = await Notify.enable(h, m).catch(() => ({ ok: false }));
-        if (res.ok) Object.assign(r, { on: true, hour: h, minute: m });
-        else toast(res.reason === 'denied' ? 'اسمح بالإشعارات من إعدادات الجهاز' : 'التذكير متاح في تطبيق أندرويد');
+        Object.assign(r, { hour: h, minute: m }); S.save();
+        t.disabled = true;
+        await enableReminder(h, m);
+        render();
       }
-      S.save(); render(); break;
+      break;
     }
     case 'privacy': privacySheet(); break;
     case 'reset':
