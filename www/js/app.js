@@ -9,7 +9,7 @@ import { PRODUCTS } from '../data/products.js';
 import { icon } from './icons.js';
 import { LESSONS } from '../data/lessons.js';
 import { sceneFor } from './scenes.js';
-import { mascot, buddy, say, dailyTip } from './mascot.js';
+import { mascot, buddy, say, dailyTip, setPro } from './mascot.js';
 
 const $app = document.getElementById('app');
 const $nav = document.getElementById('nav');
@@ -60,6 +60,8 @@ function renderNav() {
 
 function render() {
   clearInterval(examTimer);
+  setPro(premium());
+  document.body.classList.toggle('is-pro', premium());
   if (!st().onboarded && current.name !== 'onboarding') current = { name: 'onboarding', params: { step: 0 } };
   const fn = SCREENS[current.name] || SCREENS.home;
   $app.innerHTML = `<div class="screen">${fn(current.params)}</div>`;
@@ -134,7 +136,7 @@ SCREENS.home = () => {
   let preset = EXAM_PRESETS.find((p) => p.id === st().examPreset) || EXAM_PRESETS[0];
   if (!premium() && !preset.free) preset = EXAM_PRESETS.find((p) => p.free) || preset;
   return `
-  ${header(st().name ? `مرحباً ${esc(st().name)}` : 'درب', { backBtn: false, sub: 'استعد لاختبار الرخصة بثقة', right: `<button class="icon-btn" data-act="go" data-to="settings" aria-label="الإعدادات">${icon('settings')}</button>` })}
+  ${header(st().name ? `مرحباً ${esc(st().name)}` : 'درب', { backBtn: false, sub: premium() ? '<span class="pro-tag">👑 مشترك درب الكامل</span>' : 'استعد لاختبار الرخصة بثقة', right: `<button class="icon-btn" data-act="go" data-to="settings" aria-label="الإعدادات">${icon('settings')}</button>` })}
   ${buddy(r >= 85 ? 'cheer' : 'idle', todayN >= goal ? 'أنجزت هدف اليوم! 🎉 ' + dailyTip() : dailyTip(), 64)}
   <div class="hero">
     <div class="ring">${ring(r)}<b><span>${r}%<small>جاهزية</small></span></b></div>
@@ -481,6 +483,11 @@ SCREENS['exam-result'] = () => {
     <div style="display:grid;place-items:center">${mascot(r.passed ? 'cheer' : 'sad', 140)}</div>
     <div class="big">${r.pct}%</div><h2>${r.passed ? 'مبروك! اجتزت الاختبار 🎉' : 'لم تجتز هذه المرة'}</h2>
     <p class="muted">${r.score} من ${r.total} · نسبة النجاح ${s.preset.passPct}% · الوقت ${mmss(r.secs)}${r.timeout ? ' (انتهى الوقت)' : ''}</p></div>
+  ${r.passed && premium() ? `<div class="cert"><div class="cert-in">
+    <div class="cert-k">شهادة جاهزية</div>${mascot('cheer', 84, { anim: false })}
+    <h2>${esc(st().name || 'سائق المستقبل')}</h2>
+    <p>اجتاز «${s.preset.name}» بنسبة <b>${r.pct}%</b></p>
+    <div class="cert-f"><span>درب 👑</span><span>${new Date().toLocaleDateString('ar')}</span></div></div></div>` : ''}
   <div class="section-title">الأداء حسب الموضوع</div>
   <div class="card">${Object.entries(r.topics).map(([t, [ok, n]]) => `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700"><span>${TOPICMAP[t].name}</span><span>${ok}/${n}</span></div><div class="bar"><i style="width:${ok / n * 100}%;background:${ok / n >= .8 ? 'var(--ok)' : ok / n >= .5 ? 'var(--warn)' : 'var(--err)'}"></i></div></div>`).join('')}</div>
   ${wrong.length ? `<div class="section-title">أخطاؤك (${wrong.length}) <small>تُضاف تلقائياً لمراجعة الأخطاء</small></div>
@@ -538,6 +545,7 @@ function openPaywall(reason = '') {
     'تحليل نقاط الضعف والتدريب الموجّه عليها',
     'مراجعة ذكية للأخطاء بالتكرار المتباعد',
     'بدون إعلانات، ويعمل دون إنترنت',
+    'مظهر ذهبي حصري: تاج لرفيق، وواجهة ذهبية، وشهادة جاهزية',
   ];
   openSheet(`<div style="display:grid;place-items:center">${mascot('wow', 110)}</div>
     <h2 style="text-align:center;font-size:22px;font-weight:900">درب الكامل</h2>

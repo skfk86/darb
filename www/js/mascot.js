@@ -1,6 +1,9 @@
 // «رفيق» — شخصية درب: سيارة صغيرة ودودة مرسومة SVG بالكامل.
 // الحالات: idle | happy | cheer | sad | think | wow | wave | sleep
 let uid = 0;
+let PRO = false;
+// للمشتركين: تاج ذهبي ولوحة ذهبية وبريق
+export const setPro = (v) => { PRO = !!v; };
 
 const EYES = {
   idle: (L, R) => eye(L) + eye(R),
@@ -50,8 +53,10 @@ export function mascot(mood = 'idle', size = 120, { anim = true } = {}) {
     <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2DD4BF"/><stop offset=".55" stop-color="#14B8A6"/><stop offset="1" stop-color="#0F766E"/></linearGradient>
     <linearGradient id="${id}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0FDFA"/><stop offset="1" stop-color="#CCFBF1"/></linearGradient>
     <radialGradient id="${id}l" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#FEF3C7"/><stop offset=".6" stop-color="#FBBF24"/><stop offset="1" stop-color="#D97706"/></radialGradient>
+    <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE68A"/><stop offset="1" stop-color="#F59E0B"/></linearGradient>
   </defs>
   ${EXTRA[mood] || ''}
+  ${PRO ? `<g class="m-sparkle"><path d="M22 52l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#FBBF24"/><path d="M178 112l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FBBF24"/></g>` : ''}
   <ellipse class="m-shadow" cx="100" cy="190" rx="62" ry="7" fill="#0F172A" opacity=".12"/>
   <g class="m-body">
     <!-- العجلات -->
@@ -65,6 +70,7 @@ export function mascot(mood = 'idle', size = 120, { anim = true } = {}) {
     <!-- الجسم -->
     <path d="M44 106Q46 40 100 36Q154 40 156 106L166 120Q172 128 172 140V156Q172 170 158 170H42Q28 170 28 156V140Q28 128 34 120Z" fill="url(#${id}b)"/>
     <path d="M56 58Q70 40 100 39" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".45" fill="none"/>
+    ${PRO ? `<g class="m-crown"><path d="M70 44l8-22 14 14 8-20 8 20 14-14 8 22z" fill="url(#${id}g)" stroke="#B45309" stroke-width="2.5" stroke-linejoin="round"/><circle cx="100" cy="16" r="4" fill="#F472B6"/><circle cx="78" cy="22" r="3" fill="#60A5FA"/><circle cx="122" cy="22" r="3" fill="#60A5FA"/></g>` : ''}
     <!-- الزجاج الأمامي (الوجه) -->
     <path d="M54 104Q56 56 100 54Q144 56 146 104Q146 112 138 112H62Q54 112 54 104Z" fill="url(#${id}w)"/>
     <path d="M64 70Q72 60 86 58" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9" fill="none"/>
@@ -78,7 +84,7 @@ export function mascot(mood = 'idle', size = 120, { anim = true } = {}) {
     ${MOUTH[mood] || MOUTH.idle}
     <!-- المصد واللوحة -->
     <rect x="40" y="156" width="120" height="9" rx="4.5" fill="#0F766E"/>
-    <rect x="84" y="155" width="32" height="11" rx="3" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/><text x="100" y="164" text-anchor="middle" font-size="8.5" font-weight="900" fill="#92400E" font-family="Cairo,sans-serif">درب</text>
+    <rect x="84" y="155" width="32" height="11" rx="3" fill="${PRO ? `url(#${id}g)` : '#FEF3C7'}" stroke="#D97706" stroke-width="1.5"/><text x="100" y="164" text-anchor="middle" font-size="8.5" font-weight="900" fill="#92400E" font-family="Cairo,sans-serif">درب</text>
   </g>
 </svg>`;
 }
