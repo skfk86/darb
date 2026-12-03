@@ -40,7 +40,7 @@ function back() {
   if (current?.name !== 'home') { current = { name: 'home', params: {} }; render(); return true; }
   return false;
 }
-function tab(name) { stack.length = 0; current = { name, params: {} }; render(); window.scrollTo(0, 0); }
+function tab(name) { closeSheet(); stack.length = 0; current = { name, params: {} }; render(); window.scrollTo(0, 0); }
 
 const TABS = [
   { id: 'home', label: 'الرئيسية', ic: 'home' },
