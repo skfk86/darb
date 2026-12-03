@@ -1,20 +1,15 @@
-name: ① إعداد مفتاح التوقيع (مرة واحدة)
+name: ① توليد مفتاح التوقيع (مرة واحدة)
 
-# يولّد مفتاح توقيع جديداً بكلمات مرور عشوائية ويحفظه مباشرة في GitHub Secrets.
-# لا يظهر المفتاح ولا كلمات المرور في السجلات. يُحفظ نسخة احتياطية مشفّرة فقط
-# (بالعبارة السرية BACKUP_PASSPHRASE) لأن المستودع عام.
-# يتطلب: GH_ADMIN_TOKEN و BACKUP_PASSPHRASE — راجع docs/SECRETS.md
+# يولّد مفتاح التوقيع وكلمة المرور والاسم المستعار (alias)، ويضعها في ملف
+# تحمّله من Artifacts، فتنسخ منه القيم إلى GitHub Secrets ثم تحذف الملف.
+# تنبيه: المستودع عام — احذف الـ Artifact فور تحميله (يُحذف تلقائياً بعد يوم).
 
 on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'اكتب: نعم — لتأكيد إنشاء المفتاح'
+        description: 'اكتب: نعم'
         required: true
-      overwrite:
-        description: 'استبدال مفتاح موجود؟ (خطر: يمنع تحديث التطبيق المنشور)'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -23,17 +18,13 @@ jobs:
   keystore:
     runs-on: ubuntu-latest
     steps:
-      - name: Checks
+      - name: Check
         env:
           HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-          HAS_TOKEN: ${{ secrets.GH_ADMIN_TOKEN != '' }}
-          HAS_PASS: ${{ secrets.BACKUP_PASSPHRASE != '' }}
         run: |
           [ "${{ inputs.confirm }}" = "نعم" ] || { echo "::error::اكتب نعم في خانة التأكيد"; exit 1; }
-          [ "$HAS_TOKEN" = "true" ] || { echo "::error::أضف السر GH_ADMIN_TOKEN أولاً"; exit 1; }
-          [ "$HAS_PASS" = "true" ] || { echo "::error::أضف السر BACKUP_PASSPHRASE أولاً"; exit 1; }
-          if [ "$HAS_KEY" = "true" ] && [ "${{ inputs.overwrite }}" != "true" ]; then
-            echo "::error::يوجد مفتاح توقيع بالفعل. لن أستبدله دون تفعيل خيار الاستبدال."; exit 1
+          if [ "$HAS_KEY" = "true" ]; then
+            echo "::error::يوجد مفتاح توقيع في الأسرار بالفعل. توليد مفتاح جديد يمنع تحديث التطبيق المنشور."; exit 1
           fi
 
       - uses: actions/setup-java@v4
@@ -41,49 +32,58 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Generate keystore and store secrets
-        env:
-          GH_TOKEN: ${{ secrets.GH_ADMIN_TOKEN }}
-          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      - name: Generate
         run: |
           set -euo pipefail
           umask 077
-          W="$RUNNER_TEMP/k"; mkdir -p "$W"; cd "$W"
+          mkdir -p out && cd out
           PASS=$(openssl rand -base64 30 | tr -dc 'A-Za-z0-9' | head -c 32)
           echo "::add-mask::$PASS"
           ALIAS=darb
-          keytool -genkeypair -noprompt -keystore upload.jks -storetype PKCS12 -alias "$ALIAS" \
+          keytool -genkeypair -noprompt -keystore darb-upload.jks -storetype PKCS12 -alias "$ALIAS" \
             -keyalg RSA -keysize 4096 -validity 10000 -storepass "$PASS" -keypass "$PASS" \
             -dname "CN=Darb, O=Darb, C=SA"
-          base64 -w0 upload.jks > upload.b64
-          R="${{ github.repository }}"
-          gh secret set ANDROID_KEYSTORE_BASE64 -R "$R" < upload.b64
-          printf '%s' "$PASS"  | gh secret set ANDROID_KEYSTORE_PASSWORD -R "$R"
-          printf '%s' "$PASS"  | gh secret set ANDROID_KEY_PASSWORD -R "$R"
-          printf '%s' "$ALIAS" | gh secret set ANDROID_KEY_ALIAS -R "$R"
-          # نسخة احتياطية مشفّرة: الملف + كلمة المرور
-          printf 'alias=%s\npassword=%s\n' "$ALIAS" "$PASS" > credentials.txt
-          tar czf backup.tgz upload.jks credentials.txt
-          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in backup.tgz -out "$GITHUB_WORKSPACE/darb-signing-backup.enc" -pass env:BACKUP_PASSPHRASE
-          keytool -list -v -keystore upload.jks -storepass "$PASS" | grep -E 'SHA256:' | head -1 > "$GITHUB_WORKSPACE/fingerprint.txt"
-          rm -rf "$W"
+          B64=$(base64 -w0 darb-upload.jks)
+          {
+            echo "انسخ كل قيمة إلى سر بالاسم المكتوب فوقها:"
+            echo "GitHub ← Settings ← Secrets and variables ← Actions ← New repository secret"
+            echo
+            echo "===== اسم السر ====="
+            echo "ANDROID_KEY_ALIAS"
+            echo "----- القيمة -----"
+            echo "$ALIAS"
+            echo
+            echo "===== اسم السر ====="
+            echo "ANDROID_KEYSTORE_PASSWORD"
+            echo "----- القيمة -----"
+            echo "$PASS"
+            echo
+            echo "===== اسم السر ====="
+            echo "ANDROID_KEY_PASSWORD"
+            echo "----- القيمة (نفس كلمة المرور) -----"
+            echo "$PASS"
+            echo
+            echo "===== اسم السر ====="
+            echo "ANDROID_KEYSTORE_BASE64"
+            echo "----- القيمة: المحتوى كاملاً في الملف ANDROID_KEYSTORE_BASE64.txt -----"
+            echo
+            echo "احفظ darb-upload.jks وكلمة المرور في مكان آمن خارج GitHub (مدير كلمات مرور)."
+            echo "بعد إضافة الأسرار: احذف الـ Artifact من صفحة هذا التشغيل."
+          } > SECRETS.txt
+          printf '%s' "$B64" > ANDROID_KEYSTORE_BASE64.txt
 
       - uses: actions/upload-artifact@v4
         with:
-          name: darb-signing-backup-ENCRYPTED
-          path: |
-            darb-signing-backup.enc
-            fingerprint.txt
-          retention-days: 7
+          name: darb-signing-DELETE-AFTER-USE
+          path: out/
+          retention-days: 1
 
       - name: Summary
         run: |
           {
-            echo "## ✅ تم إنشاء مفتاح التوقيع وحفظ الأسرار الأربعة"
-            echo "- حمّل النسخة الاحتياطية المشفّرة من Artifacts واحفظها خارج GitHub (تُحذف بعد 7 أيام)."
-            echo "- لفك التشفير على جهازك:"
-            echo '```'
-            echo 'openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in darb-signing-backup.enc -out backup.tgz && tar xzf backup.tgz'
-            echo '```'
-            echo "- البصمة: $(cat fingerprint.txt)"
+            echo "## ✅ تم توليد مفتاح التوقيع"
+            echo "1. حمّل **darb-signing-DELETE-AFTER-USE** من Artifacts أسفل هذه الصفحة."
+            echo "2. افتح SECRETS.txt وأضف الأسرار الأربعة."
+            echo "3. احفظ darb-upload.jks وكلمة المرور خارج GitHub."
+            echo "4. احذف الـ Artifact من هذه الصفحة (أيقونة سلة المهملات)."
           } >> "$GITHUB_STEP_SUMMARY"

@@ -10,78 +10,53 @@ Settings ← Secrets and variables ← Actions
 
 ---
 
-## الجزء ١ — تضيفها أنت (3 أسرار)
+## الخطوة ١ — مفتاح التوقيع (4 أسرار تنسخها من ملف)
 
-### 1) `GH_ADMIN_TOKEN` — سر
-يسمح لسير العمل بحفظ مفتاح التوقيع في الأسرار وتفعيل GitHub Pages تلقائياً.
-
-طريقة إنشائه: GitHub ← صورتك ← Settings ← Developer settings ← Personal access tokens ← Fine-grained tokens ← Generate new token
-- Repository access: Only select repositories ← `skfk86/darb`
-- Permissions ← Repository permissions:
-  - Secrets: Read and write
-  - Pages: Read and write
-  - Administration: Read and write
-- مدة الصلاحية: 30 يوماً تكفي (احذفه بعد الإعداد إن أردت).
-
-اسم السر:
+1. Actions ← «① توليد مفتاح التوقيع» ← Run workflow ← اكتب `نعم` ← Run.
+2. بعد انتهائه افتح التشغيل وحمّل `darb-signing-DELETE-AFTER-USE` من Artifacts وفكّ الضغط.
+3. افتح `SECRETS.txt` وأضف هذه الأسرار بالقيم المكتوبة فيه:
 ```
-GH_ADMIN_TOKEN
+ANDROID_KEY_ALIAS
 ```
-
-### 2) `BACKUP_PASSPHRASE` — سر
-عبارة طويلة من اختيارك (20 حرفاً أو أكثر) لتشفير النسخة الاحتياطية من مفتاح التوقيع. **احفظها عندك** — بدونها لا يمكن فك النسخة الاحتياطية.
 ```
-BACKUP_PASSPHRASE
+ANDROID_KEYSTORE_PASSWORD
 ```
+```
+ANDROID_KEY_PASSWORD
+```
+```
+ANDROID_KEYSTORE_BASE64
+```
+(قيمة الأخير هي محتوى الملف `ANDROID_KEYSTORE_BASE64.txt` كاملاً.)
+4. احفظ `darb-upload.jks` وكلمة المرور في مكان آمن خارج GitHub.
+5. احذف الـ Artifact من صفحة التشغيل (سلة المهملات)، واحذف الملفات من جهازك ما عدا النسخة المحفوظة بأمان.
 
-### 3) `PLAY_SERVICE_ACCOUNT_JSON` — سر
-حساب خدمة يسمح لسير العمل برفع التطبيق وتحديث صفحة المتجر والمنتجات.
+> المستودع عام، فاحذف الـ Artifact فوراً. يُحذف تلقائياً بعد يوم واحد في كل الأحوال.
 
-طريقة إنشائه:
-1. https://console.cloud.google.com ← أنشئ مشروعاً (أو اختر مشروعاً).
-2. APIs & Services ← Library ← ابحث عن `Google Play Android Developer API` ← Enable.
-3. IAM & Admin ← Service Accounts ← Create service account ← اسم مثل `darb-publisher` ← Done (بدون أدوار).
-4. افتح الحساب ← Keys ← Add key ← Create new key ← JSON ← يُنزَّل ملف.
-5. Play Console ← Users and permissions ← Invite new users ← الصق بريد حساب الخدمة (ينتهي بـ `iam.gserviceaccount.com`) ← App permissions ← أضف تطبيق درب وفعّل:
-   - Release to production, exclude devices, and use Play App Signing
-   - Release apps to testing tracks
-   - Manage store presence
-   - Manage in-app products and subscriptions (قد تُسمّى Manage monetization)
-   ← Invite user.
-6. افتح ملف JSON في محرر نصوص، انسخ **كل** محتواه، والصقه قيمةً للسر:
+## الخطوة ٢ — حساب خدمة Google Play (سر واحد)
+
+`PLAY_SERVICE_ACCOUNT_JSON` يسمح لسير النشر برفع التطبيق وتحديث صفحة المتجر والمنتجات.
+
+1. https://console.cloud.google.com ← أنشئ مشروعاً.
+2. APIs & Services ← Library ← `Google Play Android Developer API` ← Enable.
+3. IAM & Admin ← Service Accounts ← Create service account ← الاسم `darb-publisher` ← Done.
+4. افتح الحساب ← Keys ← Add key ← Create new key ← JSON.
+5. Play Console ← Users and permissions ← Invite new users ← بريد حساب الخدمة ← أضف تطبيق درب مع صلاحيات: الإصدار للاختبار والإنتاج، وإدارة صفحة المتجر، وإدارة المنتجات والاشتراكات ← Invite.
+6. انسخ محتوى ملف JSON كاملاً إلى سر باسم:
 ```
 PLAY_SERVICE_ACCOUNT_JSON
 ```
-بعدها احذف ملف JSON من جهازك أو احفظه في مكان آمن.
+ثم احذف ملف JSON.
 
-### 4) بريد الدعم
-مضبوط مسبقاً على `ly266657@gmail.com` في سياسة الخصوصية وسير العمل — لا حاجة لإضافة شيء. (لتغييره لاحقاً أضف متغيراً باسم `SUPPORT_EMAIL`.)
+## الخطوة ٣ — تفعيل GitHub Pages (مرة واحدة)
 
----
+Settings ← Pages ← Build and deployment ← Source: **GitHub Actions**.
 
-## الجزء ٢ — يضيفها سير العمل ① تلقائياً (لا تضفها يدوياً)
-
-| السر | من يضيفه |
-|---|---|
-| `ANDROID_KEYSTORE_BASE64` | سير العمل ① |
-| `ANDROID_KEYSTORE_PASSWORD` | سير العمل ① |
-| `ANDROID_KEY_ALIAS` | سير العمل ① |
-| `ANDROID_KEY_PASSWORD` | سير العمل ① |
-
----
-
-## الترتيب
-
-1. أضف `GH_ADMIN_TOKEN` و `BACKUP_PASSPHRASE`.
-2. Actions ← «① إعداد مفتاح التوقيع» ← Run workflow ← اكتب `نعم` ← Run.
-   ثم حمّل النسخة الاحتياطية المشفّرة من Artifacts واحفظها خارج GitHub.
-3. أنشئ التطبيق في Play Console، وارفع **أول** ملف AAB يدوياً (قيد من Google: الرفع الأول لا يتم عبر API). للحصول عليه: شغّل «② نشر على Google Play» مع اختيار المسار `none` وإلغاء بقية الخيارات، ثم حمّل `darb-aab` من Artifacts.
-4. أنشئ حساب الخدمة وأضف `PLAY_SERVICE_ACCOUNT_JSON`.
-5. ادمج في main، ثم شغّل «② نشر على Google Play» من main بالخيارات الافتراضية.
+## بريد الدعم
+مضبوط على `ly266657@gmail.com` — لا حاجة لأي إعداد.
 
 ## ما لا يمكن أتمتته (قيود Google)
-- إنشاء حساب المطوّر وملف التاجر (Payments profile) والدفع.
-- إنشاء التطبيق نفسه في Play Console، ورفع أول AAB.
-- استبيان تصنيف المحتوى، والفئة العمرية، ونموذج أمان البيانات، وتحديد رابط سياسة الخصوصية في App content.
-- إضافة المختبرين و License testing.
-- فترة الاختبار المغلق 14 يوماً للحسابات الشخصية الجديدة.
+- حساب المطوّر وملف التاجر.
+- إنشاء التطبيق في Play Console ورفع أول AAB يدوياً (شغّل «② نشر» بالمسار `none` وحمّل `darb-aab`).
+- تصنيف المحتوى، والفئة العمرية، ونموذج أمان البيانات، ورابط سياسة الخصوصية في App content.
+- المختبرون و License testing، وفترة الاختبار المغلق 14 يوماً للحسابات الشخصية الجديدة.
