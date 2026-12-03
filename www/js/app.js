@@ -7,6 +7,7 @@ import { call, hasPlugin, isNative } from './native.js';
 import { EXAM_PRESETS, EXAM_MIX, FREE_EXAMS_PER_DAY } from '../data/exams.js';
 import { PRODUCTS } from '../data/products.js';
 import { icon } from './icons.js';
+import { LESSONS } from '../data/lessons.js';
 import { mascot, buddy, say, dailyTip } from './mascot.js';
 
 const $app = document.getElementById('app');
@@ -178,7 +179,7 @@ SCREENS.learn = () => `
     const free = byTopic(t.id).filter((q) => q.free).length;
     return `<button class="row" data-act="go" data-to="topic" data-id="${t.id}">
       <div class="ic" style="background:${t.color}1A;color:${t.color}">${icon(t.icon)}</div>
-      <div class="body"><b>${t.name}</b><span>${total} سؤالاً${!premium() ? ` · ${free} مجاناً` : ''} · إتقان ${pct(s.mastery)}%</span>
+      <div class="body"><b>${t.name}</b><span>${(LESSONS[t.id] || []).length} دروس · ${total} سؤالاً${!premium() ? ` · ${free} مجاناً` : ''} · إتقان ${pct(s.mastery)}%</span>
       <div class="bar"><i style="width:${pct(s.mastery)}%;background:${t.color}"></i></div></div>
       <span class="chev">${icon('arrow')}</span></button>`;
   }).join('')}`;
@@ -194,16 +195,34 @@ SCREENS.topic = ({ id }) => {
     <div style="flex:1"><b>الإتقان</b><div class="tiny">شاهدت ${s.seen} من ${s.total} · الدقة ${s.acc == null ? '—' : pct(s.acc) + '%'}</div>
     ${!premium() ? `<div class="tiny" style="margin-top:4px">متاح لك ${open} من ${s.total} <span class="pro">${icon('lock', 11)} الباقي في الكامل</span></div>` : ''}</div>
   </div>
-  <button class="btn" data-act="practice" data-mode="topic" data-topic="${id}">${icon('play')} تدرّب على هذا الموضوع</button>
-  ${id === 'signs' ? `<button class="btn ghost" style="margin-top:10px" data-act="tab" data-to="signs">${icon('sign')} تصفّح دليل الإشارات</button>` : ''}
-  <div class="section-title">الأسئلة <small>اضغط لعرض الشرح</small></div>
-  ${qs.map((q) => {
-    const r = st().q[q.id];
-    const status = !r ? '' : r.last ? `<span style="color:var(--ok)">${icon('check', 18)}</span>` : `<span style="color:var(--err)">${icon('x', 18)}</span>`;
-    return canAccess(q)
-      ? `<button class="row" data-act="peek" data-id="${q.id}"><div class="body"><b style="font-weight:700;font-size:14px">${esc(q.sign ? q.q + ' — ' + SIGNMAP[q.sign].name : q.q)}</b></div>${status}</button>`
-      : `<button class="row" data-act="paywall" style="opacity:.6"><div class="body"><b style="font-weight:700;font-size:14px">${esc(q.auto ? 'سؤال إشارة' : q.q.slice(0, 38) + '…')}</b></div><span style="color:var(--warn)">${icon('lock', 18)}</span></button>`;
-  }).join('')}`;
+  <div class="section-title">الدروس <small>اقرأ أولاً ثم اختبر نفسك</small></div>
+  ${(LESSONS[id] || []).map((l, n) => {
+    const read = (st().read || {})[l.id];
+    return `<button class="row" data-act="go" data-to="lesson" data-id="${l.id}">
+      <div class="ic" style="background:${t.color}1A;color:${t.color};font-weight:900">${read ? icon('check', 20) : n + 1}</div>
+      <div class="body"><b>${esc(l.title)}</b><span>${l.min === 2 ? 'دقيقتان' : l.min + ' دقائق'} قراءة${read ? ' · مقروء' : ''}</span></div><span class="chev">${icon('arrow')}</span></button>`;
+  }).join('')}
+  <div class="section-title">الاختبار</div>
+  <button class="btn" data-act="practice" data-mode="topic" data-topic="${id}">${icon('play')} اختبر نفسك في هذا الموضوع</button>
+  ${id === 'signs' ? `<button class="btn ghost" style="margin-top:10px" data-act="tab" data-to="signs">${icon('sign')} تصفّح دليل الإشارات</button>` : ''}`;
+};
+
+const LESSON_LIST = Object.entries(LESSONS).flatMap(([topic, ls]) => ls.map((l) => ({ ...l, topic })));
+SCREENS.lesson = ({ id }) => {
+  const k = LESSON_LIST.findIndex((l) => l.id === id);
+  const l = LESSON_LIST[k];
+  const t = TOPICMAP[l.topic];
+  (st().read ||= {})[l.id] = true; S.save();
+  const next = LESSON_LIST[k + 1]?.topic === l.topic ? LESSON_LIST[k + 1] : null;
+  const mins = (n) => n === 2 ? 'دقيقتان' : `${n} دقائق`;
+  const esc2 = (x) => esc(x).replace(/كم\/س/g, '<span style="white-space:nowrap">كم/س</span>');
+  const block = (b) => b.h ? `<h2>${esc(b.h)}</h2>` : b.p ? `<p>${esc2(b.p)}</p>` : b.li ? `<ul>${b.li.map((x) => `<li>${esc2(x)}</li>`).join('')}</ul>`
+    : b.tip ? `<div class="callout tip">${icon('check', 18)}<span>${esc2(b.tip)}</span></div>` : b.warn ? `<div class="callout warn">${icon('x', 18)}<span>${esc2(b.warn)}</span></div>` : '';
+  return `${header(esc(l.title), { sub: `${t.name} · ${mins(l.min)}` })}
+  <article class="card lesson" style="border-top:4px solid ${t.color}">${l.body.map(block).join('')}</article>
+  ${buddy('happy', next ? 'أحسنت! تابع للدرس التالي أو اختبر نفسك الآن.' : 'أنهيت دروس هذا الموضوع! حان وقت الاختبار 💪', 56)}
+  ${next ? `<button class="btn" data-act="go" data-to="lesson" data-id="${next.id}">الدرس التالي: ${esc(next.title)}</button>` : ''}
+  <button class="btn ${next ? 'ghost' : ''}" style="margin-top:10px" data-act="practice" data-mode="topic" data-topic="${l.topic}">${icon('play')} اختبر فهمك</button>`;
 };
 
 let signCat = 'all';
