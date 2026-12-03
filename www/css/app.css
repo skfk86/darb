@@ -261,15 +261,34 @@ input[type=time] { font: inherit; font-weight: 800; background: var(--surface-2)
 .hero .mascot { filter: drop-shadow(0 6px 12px rgba(0,0,0,.25)); }
 
 /* الدروس */
-.lesson { font-size: 16px; line-height: 1.9; }
-.lesson h2 { font-size: 17px; font-weight: 900; margin: 16px 0 6px; }
-.lesson h2:first-child { margin-top: 0; }
-.lesson p { color: var(--text-2); margin: 6px 0; }
-.lesson ul { margin: 6px 0; padding-inline-start: 20px; color: var(--text-2); }
-.lesson li { margin: 4px 0; }
-.callout { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 14px; margin: 12px 0; font-weight: 700; font-size: 15px; line-height: 1.7; }
-.callout svg { flex: none; margin-top: 4px; }
-.callout.tip { background: var(--ok-soft); color: var(--text); }
-.callout.tip svg { color: var(--ok); }
-.callout.warn { background: var(--err-soft); color: var(--text); }
-.callout.warn svg { color: var(--err); }
+.read-bar { position: fixed; top: 0; left: 0; right: 0; height: calc(var(--safe-t) + 3px); z-index: 30; pointer-events: none; }
+.read-bar i { position: absolute; bottom: 0; right: 0; height: 3px; width: 0; border-radius: 3px 0 0 3px; transition: width .1s; }
+.lesson-hero { margin: 0 -16px 14px; padding: 6px 16px 20px; background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 16%, transparent), transparent); border-radius: 0 0 28px 28px; }
+.lh-top { display: flex; align-items: center; justify-content: space-between; min-height: 52px; }
+.lh-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--tc); background: var(--surface); padding: 6px 12px; border-radius: 99px; box-shadow: var(--shadow); }
+.lh-step { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-2); margin: 14px 0 6px; }
+.lesson-hero h1 { font-size: 25px; font-weight: 900; line-height: 1.45; }
+.lh-dots { display: flex; gap: 6px; margin-top: 14px; }
+.lh-dots i { flex: 1; height: 5px; border-radius: 5px; background: var(--line); }
+.lh-dots i.done, .lh-dots i.on { background: var(--tc); }
+.lh-dots i.on { opacity: .55; }
+.lesson { background: var(--surface); border-radius: 22px; padding: 18px 18px 14px; box-shadow: var(--shadow); margin-bottom: 12px; font-size: 16.5px; line-height: 1.85; color: var(--text); }
+.lesson h2 { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 900; margin: 0 0 8px; }
+.lesson h2 i { width: 6px; height: 22px; border-radius: 3px; flex: none; }
+.lesson p { margin: 0 0 10px; }
+.pts { list-style: none; padding: 0; margin: 4px 0 10px; display: flex; flex-direction: column; gap: 10px; }
+.pts li { display: flex; gap: 12px; align-items: flex-start; }
+.pts .pn { flex: none; width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; font-size: 13px; font-weight: 900; margin-top: 3px; }
+.callout { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 16px; margin: 8px 0 6px; font-size: 16px; line-height: 1.75; font-weight: 600; border-inline-start: 5px solid; }
+.callout b { font-size: 14px; font-weight: 900; }
+.callout.tip { background: var(--ok-soft); border-color: var(--ok); }
+.callout.tip b { color: var(--ok); }
+.callout.warn { background: var(--accent-soft); border-color: var(--warn); }
+.callout.warn b { color: var(--warn); }
+.quick { border: 2px dashed var(--line); box-shadow: none; }
+.qk-h { font-size: 13px; font-weight: 900; color: var(--warn); margin-bottom: 4px; }
+.qk-q { font-weight: 800; font-size: 16.5px; }
+.lesson-end { margin-top: 18px; }
+.row2 { display: flex; gap: 10px; margin-top: 12px; }
+.row2 .btn { flex: 1; font-size: 15px; padding: 0 10px; }
+.row2 .btn svg { flex: none; }

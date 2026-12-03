@@ -212,17 +212,52 @@ SCREENS.lesson = ({ id }) => {
   const k = LESSON_LIST.findIndex((l) => l.id === id);
   const l = LESSON_LIST[k];
   const t = TOPICMAP[l.topic];
+  const siblings = LESSONS[l.topic];
+  const n = siblings.findIndex((x) => x.id === l.id);
   (st().read ||= {})[l.id] = true; S.save();
-  const next = LESSON_LIST[k + 1]?.topic === l.topic ? LESSON_LIST[k + 1] : null;
-  const mins = (n) => n === 2 ? 'دقيقتان' : `${n} دقائق`;
+  const next = siblings[n + 1];
+  const mins = (m) => m === 2 ? 'دقيقتان' : `${m} دقائق`;
   const esc2 = (x) => esc(x).replace(/كم\/س/g, '<span style="white-space:nowrap">كم/س</span>');
-  const block = (b) => b.h ? `<h2>${esc(b.h)}</h2>` : b.p ? `<p>${esc2(b.p)}</p>` : b.li ? `<ul>${b.li.map((x) => `<li>${esc2(x)}</li>`).join('')}</ul>`
-    : b.tip ? `<div class="callout tip">${icon('check', 18)}<span>${esc2(b.tip)}</span></div>` : b.warn ? `<div class="callout warn">${icon('x', 18)}<span>${esc2(b.warn)}</span></div>` : '';
-  return `${header(esc(l.title), { sub: `${t.name} · ${mins(l.min)}` })}
-  <article class="card lesson" style="border-top:4px solid ${t.color}">${l.body.map(block).join('')}</article>
-  ${buddy('happy', next ? 'أحسنت! تابع للدرس التالي أو اختبر نفسك الآن.' : 'أنهيت دروس هذا الموضوع! حان وقت الاختبار 💪', 56)}
-  ${next ? `<button class="btn" data-act="go" data-to="lesson" data-id="${next.id}">الدرس التالي</button>` : ''}
-  <button class="btn ${next ? 'ghost' : ''}" style="margin-top:10px" data-act="practice" data-mode="topic" data-topic="${l.topic}">${icon('play')} اختبر فهمك</button>`;
+  // تقسيم الدرس إلى أقسام عند كل عنوان فرعي
+  const secs = [[]];
+  l.body.forEach((b) => { if (b.h && secs[secs.length - 1].length) secs.push([]); secs[secs.length - 1].push(b); });
+  const block = (b) => b.h ? `<h2><i style="background:${t.color}"></i>${esc(b.h)}</h2>`
+    : b.p ? `<p>${esc2(b.p)}</p>`
+    : b.li ? `<ul class="pts">${b.li.map((x, q) => `<li><span class="pn" style="color:${t.color};background:${t.color}17">${q + 1}</span><span>${esc2(x)}</span></li>`).join('')}</ul>`
+    : b.tip ? `<div class="callout tip"><b>💡 تذكّر</b><span>${esc2(b.tip)}</span></div>`
+    : b.warn ? `<div class="callout warn"><b>⚠️ انتبه</b><span>${esc2(b.warn)}</span></div>` : '';
+  // سؤال سريع من الموضوع في نهاية الدرس
+  const pool = byTopic(l.topic).filter(canAccess);
+  const qq = pool[(k * 7) % pool.length];
+  return `<div class="read-bar"><i style="background:${t.color}"></i></div>
+  <div class="lesson-hero" style="--tc:${t.color}">
+    <div class="lh-top"><button class="icon-btn back" data-act="back" aria-label="رجوع">${icon('arrow')}</button>
+      <span class="lh-chip">${icon(t.icon, 16)} ${t.name}</span></div>
+    <div class="lh-step">الدرس ${n + 1} من ${siblings.length} · ${icon('clock', 14)} ${mins(l.min)}</div>
+    <h1>${esc(l.title)}</h1>
+    <div class="lh-dots">${siblings.map((_, q) => `<i class="${q < n ? 'done' : q === n ? 'on' : ''}"></i>`).join('')}</div>
+  </div>
+  ${secs.map((sec) => `<section class="lesson">${sec.map(block).join('')}</section>`).join('')}
+  ${qq ? `<div class="lesson quick" id="lq">${quickQ(qq)}</div>` : ''}
+  <div class="lesson-end">${buddy(next ? 'happy' : 'cheer', next ? 'أحسنت! درس واحد كل مرة يكفي.' : 'أنهيت دروس هذا الموضوع! 💪', 56)}
+  <div class="row2">
+    ${next ? `<button class="btn" data-act="go" data-to="lesson" data-id="${next.id}">الدرس التالي ${icon('chev', 18)}</button>` : ''}
+    <button class="btn ${next ? 'ghost' : ''}" data-act="practice" data-mode="topic" data-topic="${l.topic}">${icon('play', 18)} اختبر نفسك</button>
+  </div></div>`;
+};
+function quickQ(q, pick = null) {
+  const done = pick !== null;
+  return `<div class="qk-h">⚡ سؤال سريع</div><p class="qk-q">${esc(q.q)}</p>
+  ${q.sign ? `<div style="text-align:center;margin-bottom:10px">${renderSign(SIGNMAP[q.sign], 90)}</div>` : ''}
+  <div class="opts">${q.o.map((o, k) => done
+    ? `<div class="opt ${k === q.c ? 'ok' : k === pick ? 'bad' : ''}"><span class="k">${AR[k]}</span><span>${esc(o)}</span></div>`
+    : `<button class="opt" data-act="lq" data-id="${q.id}" data-k="${k}"><span class="k">${AR[k]}</span><span>${esc(o)}</span></button>`).join('')}</div>
+  ${done ? `<div class="explain"><b>${pick === q.c ? '✓ صحيح!' : 'الإجابة الصحيحة باللون الأخضر'}</b>${esc(q.x)}</div>` : ''}`;
+}
+AFTER.lesson = () => {
+  const bar = document.querySelector('.read-bar i');
+  const upd = () => { if (!bar?.isConnected) return removeEventListener('scroll', upd); const h = document.documentElement.scrollHeight - innerHeight; bar.style.width = (h > 0 ? Math.min(100, scrollY / h * 100) : 100) + '%'; };
+  addEventListener('scroll', upd, { passive: true }); upd();
 };
 
 let signCat = 'all';
@@ -576,6 +611,7 @@ document.addEventListener('click', async (e) => {
     case 'sign-cat': signCat = d.id; render(); break;
     case 'sign': signSheet(d.id); break;
     case 'peek': peekSheet(d.id); break;
+    case 'lq': { const k = +d.k; S.record(d.id, k === QMAP[d.id].c); document.getElementById('lq').innerHTML = quickQ(QMAP[d.id], k); if (navigator.vibrate) navigator.vibrate(k === QMAP[d.id].c ? 15 : [30, 40, 30]); break; }
     case 'peek-answer': { const k = +d.k; S.record(d.id, k === QMAP[d.id].c); peekSheet(d.id, k); break; }
     case 'paywall': openPaywall(); break;
     case 'plan': selectedPlan = d.id; document.querySelectorAll('.plan').forEach((p) => p.classList.toggle('on', p.dataset.id === d.id)); break;
